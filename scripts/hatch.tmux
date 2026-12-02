@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tmux-agent-hatch (modified from tmux-claude-hatch's claude_hatch.tmux)
 #
-# Launch Claude Code / Codex sessions in popups and pick between them. tpm (or
+# Launch Claude Code / Codex / Antigravity sessions in popups and pick between them. tpm (or
 # hatch.tmux.conf) runs this file as an executable on tmux startup; it reads
 # user options (with sensible defaults) and installs the key bindings.
 
@@ -11,6 +11,7 @@ CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 claude_key="$(get_tmux_option @claude_launch_key 'y')"
 codex_key="$(get_tmux_option @codex_launch_key 'Y')"
+agy_key="$(get_tmux_option @agy_launch_key 'g')"
 list_key="$(get_tmux_option @hatch_list_key 'u')"
 worktree_key="$(get_tmux_option @hatch_worktree_key 'W')"
 
@@ -21,6 +22,8 @@ tmux bind-key "$claude_key" \
   run-shell "$CURRENT_DIR/launch.sh claude '#{q:pane_current_path}' '#{q:window_id}'"
 tmux bind-key "$codex_key" \
   run-shell "$CURRENT_DIR/launch.sh codex '#{q:pane_current_path}' '#{q:window_id}'"
+tmux bind-key "$agy_key" \
+  run-shell "$CURRENT_DIR/launch.sh agy '#{q:pane_current_path}' '#{q:window_id}'"
 
 # Open the session picker. When pressed from inside a session popup, list.sh
 # closes that popup first so the picker opens full-size on the outer client.
@@ -30,7 +33,7 @@ tmux bind-key "$list_key" \
 # New worktree + review window + agent popup. Asks for the branch and the agent
 # (default codex) on the status line.
 tmux bind-key "$worktree_key" \
-  command-prompt -p 'worktree branch:,agent (claude|codex):' -I ',codex' \
+  command-prompt -p 'worktree branch:,agent (claude|codex|agy):' -I ',codex' \
   "run-shell \"$CURRENT_DIR/worktree.sh '%2' '%1' '#{q:pane_current_path}'\""
 
 # Forward a bell from a dedicated session to its origin window's pane, so

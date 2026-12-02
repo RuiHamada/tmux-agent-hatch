@@ -2,7 +2,7 @@
 # Create (or reuse) a git worktree for a branch, open a window for it in the
 # current session, and launch an agent popup over that window.
 #
-# Args: <agent: claude|codex> <branch> <dir>
+# Args: <agent: claude|codex|agy> <branch> <dir>
 #   <dir> is any directory inside the repository (the pane's current path).
 #
 # The worktree goes to @hatch_worktree_dir/<branch>, defaulting to a sibling of
@@ -21,8 +21,8 @@ dir="${3:-$PWD}"
 msg() { tmux display-message "tmux-agent-hatch: $*"; }
 
 case "$agent" in
-claude | codex) ;;
-*) msg "unknown agent '$agent' (claude or codex)"; exit 0 ;;
+claude | codex | agy) ;;
+*) msg "unknown agent '$agent' (claude, codex or agy)"; exit 0 ;;
 esac
 [ -n "$branch" ] || { msg "no branch name given"; exit 0; }
 case "$branch" in

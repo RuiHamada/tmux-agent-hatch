@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Emit one picker row per running agent (Claude Code or Codex) that lives in a
-# tmux pane. (modified from tmux-claude-hatch: adds Codex records and an agent column)
+# Emit one picker row per running agent (Claude Code, Codex or Antigravity CLI)
+# that lives in a tmux pane. (modified from tmux-claude-hatch: adds Codex and
+# Antigravity records and an agent column)
 #
 # Claude self-reports its status: each session writes its own state to disk
-# (~/.claude/sessions/*.json), falling back to `claude agents --json`. Codex has
-# no such file, so hooks/codex/status.sh writes an equivalent one under
-# $CODEX_HOME/hatch-status/ from Codex's lifecycle hooks.
+# (~/.claude/sessions/*.json), falling back to `claude agents --json`. Codex and
+# Antigravity have no such file, so hooks/codex/status.sh and hooks/agy/status.sh
+# write an equivalent one from the agent's lifecycle hooks, under
+# $CODEX_HOME/hatch-status/ and ~/.gemini/antigravity-cli/hatch-status/.
 #
 # Identity is the agent process, not the tmux session. Joining pid -> tty -> pane
 # is what lets several agents in one project each get a row of their own.
@@ -42,22 +44,28 @@ claude_cli_recs() {
     done
 }
 
-codex_recs() {
+# status_file_recs <dir> <agent>
+# Records from the status files a lifecycle hook of ours keeps in <dir>.
+status_file_recs() {
   local files
-  files=("${CODEX_HOME:-$HOME/.codex}"/hatch-status/*.json)
+  files=("$1"/*.json)
   [ -f "${files[0]}" ] || return 1
-  jq -r '((.statusUpdatedAt // 0) / 1000 | floor | tostring) as $seen
-    | [.pid, .status, .sessionId, .cwd, $seen, .procStart, "codex", "1"] | @tsv' "${files[@]}" 2>/dev/null
+  jq -r --arg agent "$2" '((.statusUpdatedAt // 0) / 1000 | floor | tostring) as $seen
+    | [.pid, .status, .sessionId, .cwd, $seen, .procStart, $agent, "1"] | @tsv' "${files[@]}" 2>/dev/null
 }
 
-# codex_pane_recs <known-pids>
-# Codex processes that live in a tmux pane (as the pane's own process or a direct
-# child of its shell) but have no status file yet: just started, or started
-# before its hooks were trusted. Listed with an unknown status so they can still
-# be jumped to and killed; the first hook event replaces the row with a real
-# status. One `ps` over all processes, one `tmux list-panes`.
-#   Rec: pid \t unknown \t \t pane-path \t \t \t codex \t
-codex_pane_recs() {
+codex_recs() { status_file_recs "${CODEX_HOME:-$HOME/.codex}/hatch-status" codex; }
+agy_recs() { status_file_recs "${AGY_HATCH_STATUS_DIR:-$HOME/.gemini/antigravity-cli/hatch-status}" agy; }
+
+# pane_recs <known-pids>
+# Codex and Antigravity processes that live in a tmux pane (as the pane's own
+# process or a direct child of its shell) but have no status file yet: just
+# started, or started before their hooks were installed or trusted. Listed with
+# an unknown status so they can still be jumped to and killed; the first hook
+# event replaces the row with a real status. One `ps` over all processes, one
+# `tmux list-panes`.
+#   Rec: pid \t unknown \t \t pane-path \t \t \t agent \t
+pane_recs() {
   local panes
   panes="$(tmux list-panes -a -F '#{pane_pid} #{pane_current_path}' 2>/dev/null)"
   [ -n "$panes" ] || return 0
@@ -70,11 +78,15 @@ codex_pane_recs() {
     $1 == "K" && $2 != "" { known[$2] = 1; next }
     $1 == "P" {
       c = $4; sub(/.*\//, "", c)
-      if (c !~ /^codex/ || ($2 in known)) next
+      # The official installer names the binary agy; Homebrew execs antigravity.
+      if      (c ~ /^codex/)                               agent = "codex"
+      else if (c ~ /^(agy|antigravity|antigravity-cli)$/)  agent = "agy"
+      else next
+      if ($2 in known) next
       if      ($2 in pane) path = pane[$2]
       else if ($3 in pane) path = pane[$3]
       else next
-      printf "%s\tunknown\t\t%s\t\t\tcodex\t\n", $2, path
+      printf "%s\tunknown\t\t%s\t\t\t%s\t\n", $2, path, agent
     }'
 }
 
@@ -169,10 +181,12 @@ claude="$(claude_file_recs)"
 well_formed "$claude" || claude="$(claude_cli_recs)"
 codex="$(codex_recs)"
 well_formed "$codex" || codex=''
-# Pass every pid we already know about, so a Codex with a status file is not listed twice.
-codex_extra="$(codex_pane_recs "$(printf '%s\n%s\n' "$claude" "$codex" | cut -f1)")"
+agy="$(agy_recs)"
+well_formed "$agy" || agy=''
+# Pass every pid we already know about, so an agent with a status file is not listed twice.
+extra="$(pane_recs "$(printf '%s\n%s\n%s\n' "$claude" "$codex" "$agy" | cut -f1)")"
 
-recs="$(printf '%s\n%s\n%s\n' "$claude" "$codex" "$codex_extra" | sed '/^$/d')"
+recs="$(printf '%s\n%s\n%s\n%s\n' "$claude" "$codex" "$agy" "$extra" | sed '/^$/d')"
 [ -n "$recs" ] || exit 0
 out="$(render "$recs")"
 [ -n "$out" ] && printf '%s\n' "$out"

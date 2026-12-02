@@ -79,9 +79,10 @@ copy_to_clipboard() {
 # hatch_prefixes
 # Space-separated session-name prefixes of every agent this plugin launches.
 hatch_prefixes() {
-  printf '%s %s' \
+  printf '%s %s %s' \
     "$(get_tmux_option @claude_session_prefix 'claude-')" \
-    "$(get_tmux_option @codex_session_prefix 'codex-')"
+    "$(get_tmux_option @codex_session_prefix 'codex-')" \
+    "$(get_tmux_option @agy_session_prefix 'agy-')"
 }
 
 # is_hatch_session <session-name>

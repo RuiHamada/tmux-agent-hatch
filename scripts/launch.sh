@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Launch (or re-attach to) an agent session for a directory, shown in a popup.
 # (modified from tmux-claude-hatch: takes the agent name as the first argument)
-# Args: <agent: claude|codex> <dir> [origin-window-id]
+# Args: <agent: claude|codex|agy> <dir> [origin-window-id]
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=helpers.sh
@@ -14,6 +14,7 @@ window="${3:-}"
 case "$agent" in
 claude) default_cmd=claude; default_prefix=claude-; title=" Claude " ;;
 codex)  default_cmd=codex;  default_prefix=codex-;  title=" Codex " ;;
+agy)    default_cmd=agy;    default_prefix=agy-;    title=" Antigravity " ;;
 *)
   tmux display-message "tmux-agent-hatch: unknown agent '$agent'"
   exit 0

@@ -2,14 +2,15 @@
 
 ![screenshot](./docs/screenshot.png)
 
-A tmux plugin that runs **Claude Code** and **Codex CLI** in popups, one
-session per project directory, and lists every running agent in a single
+A tmux plugin that runs **Claude Code**, **Codex CLI** and **Antigravity CLI**
+in popups, one session per project directory, and lists every running agent in a single
 picker that shows what each one is doing.
 
 Open the hatch, hand the agent some work, close it and get back to your
 editor. Each session lives in its own nested tmux session, so closing the
 popup never interrupts it. When you want to check in, `prefix` + `u` lists
-every agent — Claude or Codex, launched here or by hand in some pane — with a
+every agent — Claude, Codex or Antigravity, launched here or by hand in some
+pane — with a
 live `working` / `waiting` / `idle` status and a preview of its screen, and
 jumps you straight to it. When an agent finishes or needs you, it rings a bell
 that highlights the window you launched it from.
@@ -35,17 +36,18 @@ of them, without giving up anything upstream does well.
 
 ## Features
 
-- **One picker for every agent** (`prefix` + `u`) — Claude Code and Codex
-  rows side by side, several per project, plus any agent running loose in an
+- **One picker for every agent** (`prefix` + `u`) — Claude Code, Codex and
+  Antigravity rows side by side, several per project, plus any agent running loose in an
   ordinary pane.
 - **Live status** per agent — `working` / `waiting` / `idle`. Claude Code
-  reports its own; for Codex this plugin ships a tiny lifecycle hook that
-  reports the same thing. Agents that need you sort to the top.
+  reports its own; for Codex and Antigravity this plugin ships a tiny
+  lifecycle hook that reports the same thing. Agents that need you sort to the top.
 - **A live preview** of each agent's screen right in the picker.
 - **Smart jump** — selecting an agent switches your client to the window it
   was launched from, then resumes it in a popup over it.
-- **Two launchers** — `prefix` + `y` opens (or re-attaches to) Claude Code for
-  the current directory, `prefix` + `Y` does the same for Codex.
+- **Three launchers** — `prefix` + `y` opens (or re-attaches to) Claude Code
+  for the current directory, `prefix` + `Y` does the same for Codex and
+  `prefix` + `g` for Antigravity.
 - **Worktree launcher** — `prefix` + `W` creates a git worktree, a window to
   review it in, and an agent popup over that window, in one go.
 - **Quick kill** (`ctrl-x`) and **copy location** (`ctrl-y`) from the picker.
@@ -63,8 +65,10 @@ of them, without giving up anything upstream does well.
 - **tmux ≥ 3.2** (for `display-popup`)
 - **[fzf](https://github.com/junegunn/fzf)** — the picker UI
 - **[jq](https://jqlang.org/)** — parses the agents' status files
-- **[Claude Code](https://claude.com/claude-code)** ≥ 2.1.139 and/or
+- **[Claude Code](https://claude.com/claude-code)** ≥ 2.1.139,
   **[Codex CLI](https://github.com/openai/codex)** ≥ 0.160 (lifecycle hooks)
+  and/or **[Antigravity CLI](https://antigravity.google/product/antigravity-cli)**
+  (`agy`; tested with 1.5.21)
 - bash; macOS (clipboard bindings use `pbcopy`) or Linux (swap `pbcopy` for
   `wl-copy` / `xclip` in `hatch.tmux.conf`)
 
@@ -76,8 +80,8 @@ git clone git@github.com:RuiHamada/tmux-agent-hatch.git ~/Git/tmux-agent-hatch
 ```
 
 `install.sh` is idempotent and keeps a backup next to every file it touches.
-It does three things, each also available alone as `--tmux`, `--codex`,
-`--claude`:
+It does four things, each also available alone as `--tmux`, `--codex`,
+`--claude`, `--agy`:
 
 1. **tmux** — appends two lines to `~/.tmux.conf` and reloads a running server:
    ```tmux
@@ -91,8 +95,12 @@ It does three things, each also available alone as `--tmux`, `--codex`,
 3. **Claude Code** — merges into `~/.claude/settings.json` the hooks that ring
    the bell and keep the picker's cache fresh (the same ones upstream ships as
    a Claude Code plugin).
+4. **Antigravity CLI** — only when `agy` is installed: adds a hook set named
+   `tmux-agent-hatch` to `~/.gemini/config/hooks.json`, the global hooks file
+   the Antigravity CLI, app and IDE share. The hooks do nothing outside tmux.
+   Run `install.sh --agy` if you install `agy` later.
 
-> **Keybinding note:** the plugin binds `prefix` + `y`, `Y` and `u`. If your
+> **Keybinding note:** the plugin binds `prefix` + `y`, `Y`, `g`, `u` and `W`. If your
 > config uses those elsewhere, change the [options](#options) or load the
 > plugin after your own bindings so the one you want wins.
 
@@ -102,6 +110,7 @@ It does three things, each also available alone as `--tmux`, `--codex`,
 | ---------------- | -------------------------------------------------------------------------- |
 | `prefix` + `y`   | Launch (or re-attach to) **Claude Code** for the current directory, in a popup |
 | `prefix` + `Y`   | Launch (or re-attach to) **Codex** for the current directory, in a popup   |
+| `prefix` + `g`   | Launch (or re-attach to) **Antigravity** (`agy`) for the current directory, in a popup |
 | `prefix` + `u`   | Open the agent picker                                                       |
 | `prefix` + `W`   | New git worktree + a window for it + an agent popup over that window (asks for branch and agent) |
 | `prefix` + `d`   | Close the popup and go back to your window; the agent keeps running        |
@@ -117,7 +126,7 @@ Inside the picker:
 | `ctrl-y`                  | Copy the highlighted agent's location (e.g. `codex-88074b0e:0.0`) and close |
 | `↑` / `↓`, type to filter | fzf navigation                                                         |
 
-Each row shows the agent (`claude` / `codex`), its status, how long ago it
+Each row shows the agent (`claude` / `codex` / `agy`), its status, how long ago it
 last changed, where it lives (`session:window.pane`) and its directory.
 Agents needing your attention (`waiting`, `idle`) sort to the top; set
 `@claude_sort 'recent'` to sort by last activity instead.
@@ -129,7 +138,7 @@ separately, as does one you started by hand in an ordinary pane (marked
 
 To run a second agent in the same directory, open a new window inside the
 popup (`prefix` + `c`, since the popup is an ordinary nested tmux session)
-and start `claude` or `codex` there. Both appear in the picker and `enter`
+and start `claude`, `codex` or `agy` there. Both appear in the picker and `enter`
 jumps to the right window.
 
 Copy mode (`prefix` + `[`, vi keys):
@@ -145,7 +154,8 @@ Copy mode (`prefix` + `[`, vi keys):
 ## Worktrees
 
 `prefix` + `W` is for the "one agent per worktree" workflow. It asks for a
-branch name and an agent (default `codex`) on the status line, then:
+branch name and an agent (`claude`, `codex` or `agy`; default `codex`) on the
+status line, then:
 
 1. creates the worktree at `../<repo>-wt/<branch>` (reusing it if it exists;
    creating the branch if it doesn't),
@@ -165,22 +175,26 @@ to rebind.
 
 Set any of these before the `source-file` line in `~/.tmux.conf` (defaults
 shown). The `@claude_*` names are inherited from upstream and, where they are
-not agent-specific, apply to both agents.
+not agent-specific, apply to every agent.
 
 ```tmux
 set -g @claude_launch_key     'y'        # prefix key: Claude Code for current dir
 set -g @codex_launch_key      'Y'        # prefix key: Codex for current dir
+set -g @agy_launch_key        'g'        # prefix key: Antigravity for current dir
 set -g @hatch_list_key        'u'        # prefix key: open the picker
 set -g @hatch_worktree_key    'W'        # prefix key: worktree + window + popup
 set -g @hatch_worktree_dir    ''         # where worktrees go; default ../<repo>-wt
 set -g @claude_command        'claude'   # command run in new Claude sessions
 set -g @codex_command         'codex'    # command run in new Codex sessions
+set -g @agy_command           'agy'      # command run in new Antigravity sessions
 set -g @claude_args           ''         # extra args for Claude
 set -g @codex_args            ''         # extra args for Codex
+set -g @agy_args              ''         # extra args for Antigravity
 set -g @claude_session_prefix 'claude-'  # tmux session name prefix (Claude)
 set -g @codex_session_prefix  'codex-'   # tmux session name prefix (Codex)
-set -g @claude_popup_width    '90%'      # popup width (both agents)
-set -g @claude_popup_height   '90%'      # popup height (both agents)
+set -g @agy_session_prefix    'agy-'     # tmux session name prefix (Antigravity)
+set -g @claude_popup_width    '90%'      # popup width (every agent)
+set -g @claude_popup_height   '90%'      # popup height (every agent)
 set -g @claude_fzf_options    ''         # extra options passed to the fzf picker
 set -g @claude_picker_cache   'on'       # paint the picker's first frame from a cache
 set -g @claude_sort           'status'   # picker order: 'status' or 'recent'
@@ -202,6 +216,15 @@ set -g @codex_args  '--full-auto'
   `SessionStart` / `UserPromptSubmit` / `PermissionRequest` / `Stop` /
   `SessionEnd` and keeps an equivalent file under `~/.codex/hatch-status/`.
   It also rings the terminal bell on `Stop` and `PermissionRequest`.
+- **Antigravity CLI** has no such file either, so `hooks/agy/status.sh` runs
+  on `SessionStart` (idle), `PreInvocation` (working), `PreToolUse` for
+  `ask_question` (waiting) and `Stop` (idle), and keeps the file under
+  `~/.gemini/antigravity-cli/hatch-status/`. It rings the bell when the agent
+  asks a question or stops on its own. Antigravity has no hook for its
+  permission prompts or for the end of a session: an agent waiting for you to
+  approve a tool still shows `working`, and a closed one drops out of the
+  picker because its process is gone. Headless runs (`agy -p`, `agy acp`)
+  are not listed.
 
 The Codex TUI runs its session in Codex's app-server daemon, so its hooks fire
 under the daemon rather than the TUI. The hook maps them back to the TUI by
@@ -212,8 +235,8 @@ told apart only by which one a session claimed first.
 A stale status file (crashed agent, recycled pid) is ignored: a row only
 counts while the pid still has the start time the file recorded.
 
-Set `HATCH_DEBUG_LOG=/path/to/log` in the environment Codex starts from to
-trace what the hook saw and did on each event.
+Set `HATCH_DEBUG_LOG=/path/to/log` in the environment Codex or Antigravity
+starts from to trace what the hook saw and did on each event.
 
 ## Customizing the fzf picker
 
@@ -254,8 +277,8 @@ Issues and pull requests are welcome, in English or Japanese. Things that
 would be especially useful:
 
 - Linux clipboard support (`wl-copy` / `xclip`) behind an option
-- A third agent (Gemini CLI, …): a launcher is a few lines in
-  `scripts/launch.sh`; status needs a hook or file like the Codex one
+- Another agent: a launcher is a few lines in `scripts/launch.sh`; status
+  needs a hook or file like the Codex and Antigravity ones
 - Reports of what breaks when Claude Code or Codex change their session
   formats
 
